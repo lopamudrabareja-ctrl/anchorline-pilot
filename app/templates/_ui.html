@@ -6,7 +6,7 @@
 {%- endmacro %}
 
 {% macro news(t) -%}
-{% if t.news_url %}<a href="{{ t.news_url }}" target="_blank" rel="noopener">{{ (t.news_headline or 'Read the news')|truncate(90, False, '…', 0) }}</a>{% else %}<span class="note">no link</span>{% endif %} <span class="tag">{{ t.source }}</span>
+{% if t.news_url %}<a href="{{ t.news_url }}" target="_blank" rel="noopener">{{ (t.news_headline or 'Read the news')|truncate(90, False, '…', 0) }}</a>{% else %}<span class="note">no link</span>{% endif %} <span class="tag">{{ t.source|source }}</span>
 {%- endmacro %}
 
 {% macro weightbar(w, limit) -%}

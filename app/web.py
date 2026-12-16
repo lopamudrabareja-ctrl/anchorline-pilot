@@ -17,7 +17,10 @@ def _money(x):
 
 @app.template_filter("pct")
 def _pct(x, signed=True):
-    return "-" if x is None else (f"{x:+.2%}" if signed else f"{x:.1%}")
+    if x is None:
+        return "-"
+    x = 0.0 if abs(x) < 0.00005 else x  # never show "-0.00%"
+    return f"{x:+.2%}" if signed and x else f"{x:.2%}" if signed else f"{x:.1%}"
 
 
 @app.template_filter("ist")
@@ -47,6 +50,34 @@ def _chart(s, scale=1.0):
 @app.template_filter("ist_time")
 def _ist_time(x):
     return fmt_ist(x, with_date=False)
+
+
+@app.template_filter("pc")
+def _pc(x):
+    """0.15 -> 15%, 0.075 -> 7.5%: for rules and limits."""
+    return "-" if x is None else f"{round(x * 100, 2):g}%"
+
+
+@app.template_filter("label")
+def _label(x):
+    """clinical_guideline -> Clinical guideline"""
+    x = (x or "news event").replace("_", " ").replace("/", " / ").strip()
+    return x[:1].upper() + x[1:]
+
+
+SOURCE_NAMES = {"benzinga": "Benzinga", "sec_8k": "SEC filing", "press_release": "Press release"}
+
+
+@app.template_filter("source")
+def _source(x):
+    return SOURCE_NAMES.get(x, _label(x))
+
+
+@app.template_filter("why")
+def _why(t):
+    """The plain reason for a trade, without the event label in front or the scoring details behind."""
+    text, event = (t["reason"] or "").split(" | ")[0], f"{t['event_type']}: "
+    return text[len(event):] if text.startswith(event) else text
 
 
 def _today(s, name, scale=1.0):

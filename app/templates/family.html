@@ -2,7 +2,9 @@
 {% import "_ui.html" as ui %}
 {% block title %}{{ fam.name }} · Anchorline Pilot{% endblock %}
 {% block body %}
-<h1>{{ fam.name }}: your share of the pilot</h1>
+<div class="titlerow"><div><div class="eyebrow">Client family view</div>
+<h1>{{ fam.name }}: your share of the pilot</h1></div>
+<label class="pick">Show family <select onchange="location.href='/family/' + this.value">{% for o in families %}<option value="{{ o.id }}"{{ ' selected' if o.id == fam.id }}>{{ o.name }}</option>{% endfor %}</select></label></div>
 <p class="sub">Your family's share is {{ share|pct(False) }} of the $100,000 pilot portfolio (assumed equal split across the 14 families). All figures below are your share. This is practice money at real market prices.</p>
 <div class="card hero">
   <div><div class="note">Your share is worth</div><div class="big">{{ (s.equity * share)|money }}</div><p>{{ today }}</p></div>
@@ -22,7 +24,7 @@
 {% for t in s.open %}
 <tr><td><b>{{ t.ticker }}</b></td><td class="num">{{ ((t.market_value or (t.qty * t.entry_price)) * share)|money }}</td>
 <td class="num {{ t.unrealized_pl|cls }}">{{ ((t.unrealized_pl or 0) * share)|money }}</td>
-<td class="reason">{{ t.event_type }}. <a href="{{ t.news_url }}" target="_blank" rel="noopener">Read the news</a></td></tr>
+<td class="reason"><b>{{ t.event_type|label }}.</b> {{ ui.more(t|why, 'f-' ~ t.id, 130) }} {% if t.news_url %}<a class="nw" href="{{ t.news_url }}" target="_blank" rel="noopener">Read the news ↗</a>{% endif %}</td></tr>
 {% else %}<tr><td colspan="4" class="note">No open positions right now: your share is all in cash.</td></tr>{% endfor %}
 </table></div>
 <h2>Recent completed trades</h2>
@@ -30,8 +32,8 @@
 <tr><th>Company</th><th>Closed</th><th class="num">Result</th><th class="num">Your share</th><th>Reason for buying</th></tr>
 {% for t in s.closed[:15] %}
 <tr><td><b>{{ t.ticker }}</b></td><td>{{ t.exit_time|ist }}</td><td class="num {{ t.return_pct|cls }}">{{ t.return_pct|pct }}</td>
-<td class="num {{ t.pnl|cls }}">{{ (t.pnl * share)|money }}</td><td class="reason">{{ t.event_type }} · <a href="{{ t.news_url }}" target="_blank" rel="noopener">news</a></td></tr>
+<td class="num {{ t.pnl|cls }}">{{ (t.pnl * share)|money }}</td><td class="reason">{{ t.event_type|label }} · <a href="{{ t.news_url }}" target="_blank" rel="noopener">news</a></td></tr>
 {% else %}<tr><td colspan="5" class="note">No completed trades yet.</td></tr>{% endfor %}
 </table></div>
-<p class="note">Other families: {% for f in families %}<a href="/family/{{ f.id }}">{{ f.id }}</a>{{ " · " if not loop.last }}{% endfor %}</p>
+
 {% endblock %}

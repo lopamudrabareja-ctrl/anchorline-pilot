@@ -2,8 +2,10 @@
 {% import "_ui.html" as ui %}
 {% block title %}Investment head · Anchorline Pilot{% endblock %}
 {% block body %}
+<div class="eyebrow">For Karthik · all times IST</div>
 <h1>Investment head: full picture</h1>
-<p class="sub">Every trade with its reason and the news behind it, how much each source is trusted, the rules in force, emails received, and the daily cost of running the system. Times in IST.</p>
+<p class="sub">Every trade with its reason and the news behind it, how much each source is trusted, the rules in force, emails received, and the daily cost of running the system.</p>
+<nav class="jump" aria-label="Sections"><a href="#performance">Performance</a><a href="#open">Open positions ({{ s.open|length }})</a><a href="#completed">Completed ({{ s.completed }})</a><a href="#trust">Source trust</a><a href="#cost">Running cost</a><a href="#rules">Rules</a><a href="#emails">Emails</a><a href="#ideas">Ideas skipped</a><a href="#log">Activity log</a></nav>
 <div class="grid2" style="margin-bottom:14px">
 <div class="card">
 <h2>Committee rules</h2>
@@ -26,52 +28,52 @@
 </div>
 <div class="kpis">
   <div class="kpi"><div class="l">Portfolio value</div><div class="v">{{ s.equity|money }}</div><div class="n {{ s.total_return|cls }}">{{ s.total_return|pct }} · S&P {{ s.spy_return|pct }}</div></div>
-  <div class="kpi"><div class="l">Cash</div><div class="v">{{ s.cash|money }}</div><div class="n">min buffer {{ s.rules.min_cash_buffer_pct|pct(False) }}</div></div>
+  <div class="kpi"><div class="l">Cash</div><div class="v">{{ s.cash|money }}</div><div class="n">min buffer {{ s.rules.min_cash_buffer_pct|pc }}</div></div>
   <div class="kpi"><div class="l">Win rate</div><div class="v">{{ s.win_rate|pct(False) if s.win_rate is not none else '-' }}</div><div class="n">{{ s.completed }} completed</div></div>
   <div class="kpi"><div class="l">Realised P&amp;L</div><div class="v {{ s.realized|cls }}">{{ s.realized|money }}</div><div class="n">{{ s.open|length }} open</div></div>
-  <div class="kpi"><div class="l">Running cost to date</div><div class="v">{{ s.total_cost|money }}</div><div class="n">AI model + server</div></div>
-  <div class="kpi"><div class="l">News items read</div><div class="v">{{ s.news_count }}</div><div class="n">Benzinga · SEC 8-K · press wires</div></div>
+  <div class="kpi"><div class="l">Running cost</div><div class="v">{{ s.total_cost|money }}</div><div class="n">AI model + server</div></div>
+  <div class="kpi"><div class="l">News items read</div><div class="v">{{ s.news_count }}</div><div class="n">three public sources</div></div>
 </div>
-<h2>Performance</h2>
+<h2 id="performance">Performance</h2>
 {% include "chart.html" %}
 
-<h2>Open positions</h2>
+<h2 id="open">Open positions</h2>
 <div class="scroll"><table>
 <tr><th>Stock</th><th>Bought</th><th class="num">Qty</th><th class="num">Entry</th><th class="num">Now</th><th class="num">P&amp;L</th><th class="num">% of portfolio</th><th>Day</th><th>Exit plan</th><th>Reason and news</th></tr>
 {% for t in s.open %}
-<tr><td><b>{{ t.ticker }}</b>{% if t.status=='pending' %} <span class="tag grey">pending</span>{% endif %}</td><td>{{ (t.entry_time or t.created_at)|ist }}</td>
+<tr><td><b>{{ t.ticker }}</b>{% if t.status=='pending' %} <span class="tag grey">pending</span>{% endif %}</td><td class="nw">{{ (t.entry_time or t.created_at)|ist }}</td>
 <td class="num">{{ '%.0f'|format(t.qty) }}</td><td class="num">{{ t.entry_price|money }}</td><td class="num">{{ t.price|money }}</td>
 <td class="num {{ t.unrealized_pl|cls }}">{{ t.unrealized_pl|money }}<br><small>{{ t.unrealized_plpc|pct }}</small></td>
 <td class="num">{{ t.weight|pct(False) }}{{ ui.weightbar(t.weight, s.rules.max_position_pct) }}</td><td><span class="chip {{ 'last' if t.day_n and t.day_n >= s.rules.max_hold_days }}">Day {{ t.day_n or '?' }}/{{ s.rules.max_hold_days }}</span></td>
-<td><small>stop {{ t.stop_price|money }}<br>target {{ t.tp_price|money }}</small></td>
-<td class="reason">{{ ui.more(t.reason, 'o-' ~ t.id) }}<div style="margin-top:4px">{{ ui.news(t) }}</div></td></tr>
+<td class="nw"><small>stop {{ t.stop_price|money }}<br>target {{ t.tp_price|money }}</small></td>
+<td class="reason">{{ ui.more(t.reason|replace('_', ' ')|label, 'o-' ~ t.id) }}<div style="margin-top:4px">{{ ui.news(t) }}</div></td></tr>
 {% else %}<tr><td colspan="10" class="note">No open positions.</td></tr>{% endfor %}
 </table></div>
 
-<h2>All completed trades</h2>
+<h2 id="completed">All completed trades</h2>
 <div class="scroll"><table>
 <tr><th>Stock</th><th>Bought</th><th>Sold</th><th class="num">Entry → exit</th><th class="num">Return</th><th class="num">vs S&amp;P</th><th class="num">P&amp;L</th><th>Why sold</th><th>Why bought (news)</th><th>Order ID</th></tr>
 {% for t in s.closed %}
-<tr><td><b>{{ t.ticker }}</b></td><td>{{ t.entry_time|ist }}</td><td>{{ t.exit_time|ist }}</td>
+<tr><td><b>{{ t.ticker }}</b></td><td class="nw">{{ t.entry_time|ist }}</td><td class="nw">{{ t.exit_time|ist }}</td>
 <td class="num">{{ t.entry_price|money }} → {{ t.exit_price|money }}</td><td class="num {{ t.return_pct|cls }}">{{ t.return_pct|pct }}</td>
 <td class="num {{ t.excess_pct|cls }}">{{ t.excess_pct|pct }}</td><td class="num {{ t.pnl|cls }}">{{ t.pnl|money }}</td>
-<td class="reason">{{ ui.more(t.exit_reason, 'x-' ~ t.id) }}<br><small>trust in {{ t.source }}: {{ '%.2f'|format(t.weight_before or 0) }} → {{ '%.2f'|format(t.weight_after or 0) }}</small></td>
-<td class="reason">{{ ui.more(t.reason, 'c-' ~ t.id) }}<div style="margin-top:4px">{{ ui.news(t) }}</div></td>
+<td class="reason">{{ ui.more(t.exit_reason, 'x-' ~ t.id) }}<br><small>trust in {{ t.source|source }}: {{ '%.2f'|format(t.weight_before or 0) }} → {{ '%.2f'|format(t.weight_after or 0) }}</small></td>
+<td class="reason">{{ ui.more(t.reason|replace('_', ' ')|label, 'c-' ~ t.id) }}<div style="margin-top:4px">{{ ui.news(t) }}</div></td>
 <td><small>{{ t.id }}</small></td></tr>
 {% else %}<tr><td colspan="10" class="note">No completed trades yet.</td></tr>{% endfor %}
 </table></div>
 
 <div class="grid2">
 <div>
-<h2>Source trust (learns from every closed trade)</h2>
+<h2 id="trust">Source trust (learns from every closed trade)</h2>
 <div class="scroll"><table class="small"><tr><th>Source</th><th class="num">Trust</th><th class="num">Trades</th><th class="num">Beat S&amp;P</th><th class="num">Lagged</th></tr>
-{% for src in s.sources %}<tr><td>{{ src.source }}</td><td class="num"><b>{{ '%.2f'|format(src.weight) }}</b></td><td class="num">{{ src.trades }}</td>
+{% for src in s.sources %}<tr><td>{{ src.source|source }}</td><td class="num"><b>{{ '%.2f'|format(src.weight) }}</b></td><td class="num">{{ src.trades }}</td>
 <td class="num">{{ '%.0f'|format(src.wins - (cfg.SOURCE_PRIORS.get(src.source, cfg.DEFAULT_PRIOR)[0])) }}</td><td class="num">{{ '%.0f'|format(src.losses - (cfg.SOURCE_PRIORS.get(src.source, cfg.DEFAULT_PRIOR)[1])) }}</td></tr>
 {% else %}<tr><td colspan="5" class="note">No sources scored yet.</td></tr>{% endfor %}</table></div>
 <p class="note">Trust 1.00 = neutral. Trade score = AI confidence × source trust; a trade needs {{ '%.2f'|format(s.rules.min_score) }}+. A trade "wins" if it beats the S&amp;P 500 over the same holding period, so a source that keeps leading to losers counts for less.</p>
 </div>
 <div>
-<h2>Daily running cost</h2>
+<h2 id="cost">Daily running cost</h2>
 <div class="scroll"><table class="small"><tr><th>Day (US)</th><th class="num">AI calls</th><th class="num">Tokens</th><th class="num">AI model</th><th class="num">Server</th><th class="num">Total</th></tr>
 {% for c in s.costs %}<tr><td>{{ c.day }}</td><td class="num">{{ c.calls }}</td><td class="num">{{ '{:,}'.format(c.tokens) }}</td><td class="num">{{ c.ai_model|money }}</td><td class="num">{{ c.hosting|money }}</td><td class="num"><b>{{ c.total|money }}</b></td></tr>
 {% else %}<tr><td colspan="6" class="note">No costs yet.</td></tr>{% endfor %}</table></div>
@@ -80,13 +82,13 @@
 
 <div class="grid2">
 <div>
-<h2>Rules in force</h2>
+<h2 id="rules">Rules in force</h2>
 <div class="scroll"><table class="small">
-<tr><td>Max per stock</td><td class="num">{{ s.rules.max_position_pct|pct(False) }}</td></tr>
-<tr><td>Normal new position</td><td class="num">{{ s.rules.target_position_pct|pct(False) }}</td></tr>
-<tr><td>Cash always kept</td><td class="num">{{ s.rules.min_cash_buffer_pct|pct(False) }}</td></tr>
+<tr><td>Max per stock</td><td class="num">{{ s.rules.max_position_pct|pc }}</td></tr>
+<tr><td>Normal new position</td><td class="num">{{ s.rules.target_position_pct|pc }}</td></tr>
+<tr><td>Cash always kept</td><td class="num">{{ s.rules.min_cash_buffer_pct|pc }}</td></tr>
 <tr><td>Sell by trading day</td><td class="num">{{ s.rules.max_hold_days }}</td></tr>
-<tr><td>Stop-loss / take-profit</td><td class="num">{{ s.rules.stop_loss_pct|pct(False) }} / {{ s.rules.take_profit_pct|pct(False) }}</td></tr>
+<tr><td>Stop-loss / take-profit</td><td class="num">{{ s.rules.stop_loss_pct|pc }} / {{ s.rules.take_profit_pct|pc }}</td></tr>
 <tr><td>Minimum trade score</td><td class="num">{{ '%.2f'|format(s.rules.min_score) }}</td></tr>
 <tr><td>New trades per day / open at once</td><td class="num">{{ s.rules.max_new_trades_per_day }} / {{ s.rules.max_open_positions }}</td></tr>
 <tr><td>Trading paused</td><td class="num">{{ 'YES' if s.rules.trading_paused else 'no' }}</td></tr>
@@ -96,28 +98,28 @@
 </table></div>
 <h2>Rule changes</h2>
 <div class="scroll"><table class="small"><tr><th>When</th><th>Setting</th><th>From → to</th></tr>
-{% for c in s.rule_changes %}<tr><td>{{ c.at|ist }}</td><td>{{ c.key }}</td><td>{{ c.old_value }} → {{ c.new_value }}</td></tr>
+{% for c in s.rule_changes %}<tr><td class="nw">{{ c.at|ist }}</td><td>{{ c.key }}</td><td>{{ c.old_value }} → {{ c.new_value }}</td></tr>
 {% else %}<tr><td colspan="3" class="note">No changes yet.</td></tr>{% endfor %}</table></div>
 </div>
 <div>
-<h2>Emails received</h2>
+<h2 id="emails">Emails received</h2>
 <div class="scroll"><table class="small"><tr><th>When</th><th>From</th><th>Subject</th><th>What the system did</th></tr>
-{% for e in x.emails %}<tr><td>{{ e.received_at|ist }}</td><td>{{ e.sender }} <span class="tag">authorised</span></td>
+{% for e in x.emails %}<tr><td class="nw">{{ e.received_at|ist }}</td><td>{{ e.sender }} <span class="tag">authorised</span></td>
 <td>{{ e.subject }}</td><td class="reason">{{ ui.more(e.action_taken, 'm-' ~ loop.revindex) }}</td></tr>
 {% else %}<tr><td colspan="4" class="note">No instructions from {{ cfg.AUTHORISED_SENDERS|join(', ') }} yet.</td></tr>{% endfor %}</table></div>
 {% if x.ignored_count %}<details class="fold" data-k="ignored"><summary>{{ x.ignored_count }} email{{ '' if x.ignored_count == 1 else 's' }} from other senders, ignored</summary>
 <p class="note">Only the authorised address can change the pilot, so nothing was done with these.{{ ' Latest 20 shown.' if x.ignored_count > 20 }}</p>
 <div class="scroll"><table class="small"><tr><th>When</th><th>From</th><th>Subject</th></tr>
-{% for e in x.ignored %}<tr><td>{{ e.received_at|ist }}</td><td>{{ e.sender }}</td><td>{{ e.subject }}</td></tr>{% endfor %}</table></div></details>{% endif %}
+{% for e in x.ignored %}<tr><td class="nw">{{ e.received_at|ist }}</td><td>{{ e.sender }}</td><td>{{ e.subject }}</td></tr>{% endfor %}</table></div></details>{% endif %}
 </div>
 </div>
 
-<h2>Ideas considered but not traded (latest)</h2>
+<h2 id="ideas">Ideas considered but not traded (latest)</h2>
 <div class="scroll"><table><tr><th>Stock</th><th class="num">Score</th><th>Why not</th><th>News</th></tr>
 {% for i in s.skipped %}<tr><td>{{ i.ticker }}</td><td class="num">{{ '%.2f'|format(i.score) }}</td><td class="reason">{{ ui.more(i.decision_note, 's-' ~ i.id) }}</td><td class="reason"><a href="{{ i.url }}" target="_blank" rel="noopener">{{ i.headline }}</a></td></tr>
 {% else %}<tr><td colspan="4" class="note">None yet.</td></tr>{% endfor %}</table></div>
 
-<h2>Activity log</h2>
+<h2 id="log">Activity log</h2>
 <p class="sub" style="margin-bottom:0">{% if x.error_count %}{{ x.error_count }} problem{{ '' if x.error_count == 1 else 's' }} logged today: {% for why, n in x.errors.items() %}{{ why }} ({{ n }}){{ ', ' if not loop.last }}{% endfor %}.{% else %}No problems logged today.{% endif %}</p>
 <details class="fold" data-k="log"><summary>Show the latest {{ s.events|length }} entries</summary>
 <div class="scroll"><table><tr><th>When</th><th>Type</th><th>Message</th></tr>

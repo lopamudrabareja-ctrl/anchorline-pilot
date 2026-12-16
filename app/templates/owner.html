@@ -2,8 +2,9 @@
 {% import "_ui.html" as ui %}
 {% block title %}Owner summary · Anchorline Pilot{% endblock %}
 {% block body %}
+<div class="eyebrow">For Mr Anand</div>
 <h1>Portfolio summary</h1>
-<p class="sub">For Mr Anand. Started with $100,000 of practice money; every position comes from a specific news event and is sold within three trading days.</p>
+<p class="sub">Started with $100,000 of practice money; every position comes from a specific news event and is sold within three trading days.</p>
 <div class="card hero">
   <div><div class="note">The portfolio is worth</div><div class="big">{{ s.equity|money }}</div><p>{{ today }}</p></div>
   {{ ui.split(s.invested, s.cash) }}
@@ -15,14 +16,20 @@
 </div>
 <h2>Performance</h2>
 {% include "chart.html" %}
+<h2>What we hold today</h2>
+{% if s.open %}<div class="mini">{% for t in s.open|sort(attribute='weight', reverse=True) %}
+  <div class="card"><div><b>{{ t.ticker }}</b><small>{{ t.event_type|label|truncate(34, False, '…', 0) }}</small></div><div class="r"><span class="{{ t.unrealized_plpc|cls }}">{{ t.unrealized_plpc|pct }}</span><small>{{ t.weight|pct(False) }} of total</small></div></div>{% endfor %}
+</div>{% else %}<div class="card note" style="margin:0">Nothing right now: the whole portfolio is in cash.</div>{% endif %}
+{% if not s.closed %}<h2>Best and worst trades</h2><div class="card note" style="margin:0">No trade has been sold yet. Every position is sold by its third trading day, so the first results appear here soon.</div>{% else %}
 <div class="grid2">
   <div><h2>Best trade</h2>
-    {% if s.best %}<div class="card"><b>{{ s.best.ticker }}</b> <span class="{{ s.best.return_pct|cls }}">{{ s.best.return_pct|pct }}</span> ({{ s.best.pnl|money }})<div class="reason" style="margin-top:6px">{{ s.best.event_type }} · <a href="{{ s.best.news_url }}" target="_blank" rel="noopener">news</a></div></div>{% else %}<p class="note">No completed trades yet.</p>{% endif %}
+    {% if s.best %}<div class="card"><b>{{ s.best.ticker }}</b> <span class="{{ s.best.return_pct|cls }}">{{ s.best.return_pct|pct }}</span> ({{ s.best.pnl|money }})<div class="reason" style="margin-top:6px">{{ s.best.event_type|label }} · <a href="{{ s.best.news_url }}" target="_blank" rel="noopener">news</a></div></div>{% else %}<p class="note">No completed trades yet.</p>{% endif %}
   </div>
   <div><h2>Worst trade</h2>
-    {% if s.worst %}<div class="card"><b>{{ s.worst.ticker }}</b> <span class="{{ s.worst.return_pct|cls }}">{{ s.worst.return_pct|pct }}</span> ({{ s.worst.pnl|money }})<div class="reason" style="margin-top:6px">{{ s.worst.event_type }} · {{ s.worst.exit_reason }}</div></div>{% else %}<p class="note">No completed trades yet.</p>{% endif %}
+    {% if s.worst %}<div class="card"><b>{{ s.worst.ticker }}</b> <span class="{{ s.worst.return_pct|cls }}">{{ s.worst.return_pct|pct }}</span> ({{ s.worst.pnl|money }})<div class="reason" style="margin-top:6px">{{ s.worst.event_type|label }} · {{ s.worst.exit_reason }}</div></div>{% else %}<p class="note">No completed trades yet.</p>{% endif %}
   </div>
 </div>
+{% endif %}
 <h2>Why not "everything into the hottest stock"?</h2>
-<div class="card reason">The committee's rules cap any one stock at {{ (s.rules.max_position_pct)|pct(False) }} of the portfolio and require {{ s.rules.min_cash_buffer_pct|pct(False) }} to stay in cash, so a single bad call cannot wipe out the portfolio. Every position also has an automatic stop-loss at {{ s.rules.stop_loss_pct|pct(False) }}.</div>
+<div class="card" style="color:var(--ink2);font-size:14px">The committee's rules cap any one stock at {{ (s.rules.max_position_pct)|pc }} of the portfolio and require {{ s.rules.min_cash_buffer_pct|pc }} to stay in cash, so a single bad call cannot wipe out the portfolio. Every position also has an automatic stop-loss at {{ s.rules.stop_loss_pct|pc }}.</div>
 {% endblock %}

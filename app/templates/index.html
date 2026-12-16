@@ -44,19 +44,17 @@
 {% if s.open %}
 <div class="holds">
 {% for t in s.open|sort(attribute='weight', reverse=True) %}
-  {% set why = (t.reason or '').split(' | ')[0] %}{% set prefix = (t.event_type or '') ~ ': ' %}
-  {% if t.event_type and why.startswith(prefix) %}{% set why = why[prefix|length:] %}{% endif %}
   <div class="hold">
     <div class="top">
-      <div><div class="tk">{{ t.ticker }}{% if t.status == 'pending' %} <span class="tag grey">order pending</span>{% endif %}</div><div class="ev">{{ t.event_type or 'news event' }}</div></div>
+      <div><div class="tk">{{ t.ticker }}{% if t.status == 'pending' %} <span class="tag grey">order pending</span>{% endif %}</div><div class="ev" style="text-transform:none">{{ t.event_type|label }}</div></div>
       <div class="pl {{ t.unrealized_plpc|cls }}">{{ t.unrealized_plpc|pct }}<small>{{ t.unrealized_pl|money }}</small></div>
     </div>
-    <p class="why">{{ ui.more(why, 'h-' ~ t.id, 150) }}</p>
+    <p class="why">{{ ui.more(t|why, 'h-' ~ t.id, 150) }}</p>
     <div class="meta">
       <span><span class="chip {{ 'last' if t.day_n and t.day_n >= s.rules.max_hold_days }}">Day {{ t.day_n or '?' }}/{{ s.rules.max_hold_days }}</span></span>
       <span style="text-align:right">{{ t.weight|pct(False) }} of portfolio{{ ui.weightbar(t.weight, s.rules.max_position_pct) }}</span>
     </div>
-    <div style="font-size:12.5px">{% if t.news_url %}<a href="{{ t.news_url }}" target="_blank" rel="noopener">Read the news ↗</a>{% endif %} <span class="tag">{{ t.source }}</span></div>
+    <div style="font-size:12.5px">{% if t.news_url %}<a href="{{ t.news_url }}" target="_blank" rel="noopener">Read the news ↗</a>{% endif %} <span class="tag">{{ t.source|source }}</span></div>
   </div>
 {% endfor %}
 </div>
@@ -74,8 +72,8 @@
 <div class="steps">
   <div class="step"><b>Reads the news</b><span>Benzinga newswire, SEC 8-K filings and company press releases, every 30 minutes in the US session.</span></div>
   <div class="step"><b>Scores each story</b><span>AI judges if the news is likely to lift the stock over 1–3 days, multiplied by how much that source is trusted.</span></div>
-  <div class="step"><b>Buys within the rules</b><span>About {{ s.rules.target_position_pct|pct(False) }} per stock, never above {{ s.rules.max_position_pct|pct(False) }}; at least {{ s.rules.min_cash_buffer_pct|pct(False) }} kept in cash; no borrowing.</span></div>
-  <div class="step"><b>Sells on a plan</b><span>At +{{ s.rules.take_profit_pct|pct(False) }}, at −{{ s.rules.stop_loss_pct|pct(False) }}, on bad news, or by trading day {{ s.rules.max_hold_days }} at the latest.</span></div>
+  <div class="step"><b>Buys within the rules</b><span>About {{ s.rules.target_position_pct|pc }} per stock, never above {{ s.rules.max_position_pct|pc }}; at least {{ s.rules.min_cash_buffer_pct|pc }} kept in cash; no borrowing.</span></div>
+  <div class="step"><b>Sells on a plan</b><span>At +{{ s.rules.take_profit_pct|pc }}, at −{{ s.rules.stop_loss_pct|pc }}, on bad news, or by trading day {{ s.rules.max_hold_days }} at the latest.</span></div>
   <div class="step"><b>Learns and reports</b><span>Sources behind losing trades lose trust. A report goes to the investment head every evening at 7:30 pm IST.</span></div>
 </div>
 
