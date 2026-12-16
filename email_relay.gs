@@ -46,10 +46,15 @@ function doPost(e) {
           body: m.getPlainBody(),
           auth: m.getHeader('Authentication-Results') || ''
         });
-        m.markRead();
       });
     });
-    return out({ ok: true, messages: messages });
+    return out({ ok: true, ack: true, messages: messages });
+  }
+
+  // Called once the trading system has stored the messages, so a lost reply can never lose an email.
+  if (req.action === 'mark_read') {
+    (req.gmail_ids || []).forEach(function (id) { GmailApp.getMessageById(id).markRead(); });
+    return out({ ok: true });
   }
 
   return out({ ok: false, error: 'unknown action' });

@@ -8,11 +8,12 @@ from email.header import decode_header, make_header
 from email.message import EmailMessage
 from email.utils import make_msgid, parseaddr, parsedate_to_datetime
 
+import requests
+
 from . import config, db, llm
 
 
 def relay(action, **payload):
-    import requests
     r = requests.post(config.EMAIL_RELAY_URL, json={"secret": config.EMAIL_RELAY_SECRET, "action": action, **payload},
                       timeout=60)
     r.raise_for_status()
@@ -124,7 +125,8 @@ def _fetch_imap():
 
 
 def _fetch_relay():
-    return relay("fetch").get("messages", [])
+    d = relay("fetch")
+    return d.get("messages", []), bool(d.get("ack"))  # ack: the script waits for "mark_read" (see email_relay.gs)
 
 
 RULES_SYSTEM = """You turn an email from Anchorline Capital's investment head (Karthik) into structured changes
@@ -200,32 +202,50 @@ def _apply(parsed, email_id):
 
 
 def process_inbox():
+    """Store new mail first, then mark it read, then act on it, so a failure at any step loses nothing."""
+    try:
+        _store_new_mail()
+    finally:
+        _handle_waiting()
+
+
+def _store_new_mail():
+    ack = False
     if config.EMAIL_RELAY_URL:
-        msgs = _fetch_relay()
+        msgs, ack = _fetch_relay()
     elif config.EMAIL_ADDRESS and config.EMAIL_PASSWORD:
         msgs = _fetch_imap()
     else:
         return
     for mm in msgs:
         mid = mm["id"]
-        if db.q1("SELECT 1 FROM emails WHERE id=?", (mid,)):
-            continue
         sender = parseaddr(mm.get("from", ""))[1].lower()
-        if config.EMAIL_ADDRESS and sender == config.EMAIL_ADDRESS.lower():
+        if db.q1("SELECT 1 FROM emails WHERE id=?", (mid,)) or (config.EMAIL_ADDRESS and sender == config.EMAIL_ADDRESS.lower()):
             continue
         subject, body = mm.get("subject", ""), _strip_quotes(mm.get("body", ""))
         trusted, verification = _verify(mm.get("auth"), sender)
+        if mm.get("gmail_id"):
+            db.kv_set(f"gmail_id:{mid}", mm["gmail_id"])
         db.ex("INSERT INTO emails(id, received_at, sender, subject, body, trusted, verification) VALUES (?,?,?,?,?,?,?)",
               (mid, mm.get("date") or db.iso(), sender, subject, body, int(trusted), verification))
         if not trusted:
             db.ex("UPDATE emails SET intent='ignored', action_taken=? WHERE id=?",
                   (f"No action: {verification}. Only {', '.join(config.AUTHORISED_SENDERS)} can change the pilot.", mid))
             db.log("email", f"ignored email from {sender}: {subject} ({verification})", "warn")
-            continue
-        handle_trusted(mid, sender, subject, body, mm.get("gmail_id"))
+    if ack and msgs:
+        relay("mark_read", gmail_ids=[mm["gmail_id"] for mm in msgs])
+
+
+def _handle_waiting():
+    """Act on stored instructions, oldest first. If one must wait for the AI, later ones wait too, to keep their order."""
+    for e in db.q("SELECT * FROM emails WHERE trusted=1 AND (intent IS NULL OR intent='retry') "
+                  "ORDER BY received_at"):
+        if not handle_trusted(e["id"], e["sender"], e["subject"], e["body"], db.kv_get(f"gmail_id:{e['id']}")):
+            break
 
 
 def handle_trusted(mid, sender, subject, body, gmail_id=None):
+    """Returns False when the AI could not read the email yet and it should be tried again later."""
     from .report import status_text
     rules = db.get_rules()
     user = (f"Current rules: {json.dumps(rules)}\nRule meanings: {json.dumps(RULE_DOCS)}\n"
@@ -233,9 +253,17 @@ def handle_trusted(mid, sender, subject, body, gmail_id=None):
     try:
         parsed = llm.ask_json(RULES_SYSTEM, user, purpose="read instruction email", max_tokens=1500)
     except Exception as e:
+        tries = db.kv_get(f"email_tries:{mid}", 0) + 1
+        db.kv_set(f"email_tries:{mid}", tries)
+        busy = isinstance(e, requests.exceptions.RequestException)
+        if busy or tries < 3:
+            db.ex("UPDATE emails SET intent='retry', action_taken='Received; waiting for the AI, will try again in 5 minutes' WHERE id=?", (mid,))
+            db.log("email", f"could not read email {subject} yet, will retry: {e}", "warn")
+            return False
         db.ex("UPDATE emails SET intent='error', action_taken=? WHERE id=?", (f"could not interpret: {e}", mid))
         db.log("email", f"could not interpret email {subject}: {e}", "error")
-        return
+        return True
+    db.ex("UPDATE emails SET intent=? WHERE id=?", (parsed.get("intent", "other"), mid))  # from here on, never applied twice
     applied, refused = _apply(parsed, mid)
     when = db.now_utc()
     from .timeutil import fmt_ist, fmt_et
@@ -259,3 +287,4 @@ def handle_trusted(mid, sender, subject, body, gmail_id=None):
         db.ex("UPDATE emails SET replied=1 WHERE id=?", (mid,))
     except Exception as e:
         db.log("email", f"reply failed: {e}", "error")
+    return True
