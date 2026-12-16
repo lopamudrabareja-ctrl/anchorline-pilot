@@ -44,19 +44,38 @@ def _chart(s, scale=1.0):
     return json.dumps({"labels": labels, "port": port, "spy": spy, "value": value})
 
 
-def _common():
-    return {"cfg": config, "families": config.FAMILIES}
+@app.template_filter("ist_time")
+def _ist_time(x):
+    return fmt_ist(x, with_date=False)
+
+
+def _today(s, name, scale=1.0):
+    """One plain-English sentence about today."""
+    if not s["live"]:
+        return "Today's change is not available right now because the broker cannot be reached."
+    change, before = s["day_change"], s["equity"] - s["day_change"]
+    n = len(s["open"])
+    held = f"{s['invested'] / s['equity']:.0%} of it is in {n} stock{'' if n == 1 else 's'} and the rest is in cash" if n else "all of it is in cash"
+    if abs(change * scale) < 0.005:
+        return f"Today {name} has not changed, and {held}."
+    return (f"Today {name} is {'up' if change > 0 else 'down'} {_money(abs(change * scale))} "
+            f"({abs(change / before):.2%}), and {held}.")
+
+
+def _common(s):
+    return {"cfg": config, "families": config.FAMILIES, "x": state.extras(s)}
 
 
 @app.route("/")
 def index():
-    return render_template("index.html", s=state.get(), **_common())
+    s = state.get()
+    return render_template("index.html", s=s, **_common(s))
 
 
 @app.route("/karthik")
 def karthik():
     s = state.get()
-    return render_template("karthik.html", s=s, chart=_chart(s), **_common())
+    return render_template("karthik.html", s=s, chart=_chart(s), **_common(s))
 
 
 @app.route("/family/<int:fid>")
@@ -67,13 +86,13 @@ def family(fid):
     s = state.get()
     share = fam["share"]
     return render_template("family.html", s=s, fam=fam, share=share, start=config.STARTING_CAPITAL * share,
-                           chart=_chart(s, share), **_common())
+                           chart=_chart(s, share), today=_today(s, "your share", share), **_common(s))
 
 
 @app.route("/owner")
 def owner():
     s = state.get()
-    return render_template("owner.html", s=s, chart=_chart(s), **_common())
+    return render_template("owner.html", s=s, today=_today(s, "the portfolio"), chart=_chart(s), **_common(s))
 
 
 @app.route("/healthz")

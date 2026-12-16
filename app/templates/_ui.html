@@ -1,0 +1,33 @@
+{# Small shared pieces. #}
+{% macro more(text, key, n=120) -%}
+{% set text = text or '' %}{% if text|length > n + 10 -%}
+<details class="more" data-k="{{ key }}"><summary><span class="short">{{ text|truncate(n, False, '…', 0) }}</span> <span class="lnk"></span></summary>{{ text }}</details>
+{%- else %}{{ text }}{% endif %}
+{%- endmacro %}
+
+{% macro news(t) -%}
+{% if t.news_url %}<a href="{{ t.news_url }}" target="_blank" rel="noopener">{{ (t.news_headline or 'Read the news')|truncate(90, False, '…', 0) }}</a>{% else %}<span class="note">no link</span>{% endif %} <span class="tag">{{ t.source }}</span>
+{%- endmacro %}
+
+{% macro weightbar(w, limit) -%}
+{% set full = [limit * 1.5, w]|max %}
+<div class="wb" role="img" aria-label="{{ w|pct(False) }} of the portfolio, limit {{ '%.0f'|format(limit * 100) }}%" title="{{ w|pct(False) }} of the portfolio · limit {{ '%.0f'|format(limit * 100) }}%">
+<i class="{{ 'over' if w > limit }}" style="width:{{ '%.1f'|format(100 * w / full if full else 0) }}%"></i><b style="left:{{ '%.1f'|format(100 * limit / full if full else 0) }}%"></b></div>
+{%- endmacro %}
+
+{% macro split(invested, cash, scale=1) -%}
+<div class="split">
+  <div class="ring"><canvas id="split" role="img" aria-label="Invested {{ (invested * scale)|money }}, cash {{ (cash * scale)|money }}"></canvas></div>
+  <ul>
+    <li><i style="background:#0f766e"></i>Invested <b>{{ (invested * scale)|money }}</b></li>
+    <li><i style="background:#94a3b8"></i>Cash <b>{{ (cash * scale)|money }}</b></li>
+  </ul>
+</div>
+<script>
+new Chart(document.getElementById('split'), {type:'doughnut',
+  data:{labels:['Invested','Cash'], datasets:[{data:[{{ '%.2f'|format([invested * scale, 0]|max) }}, {{ '%.2f'|format([cash * scale, 0]|max) }}],
+    backgroundColor:['#0f766e','#94a3b8'], borderColor:'#fff', borderWidth:2}]},
+  options:{cutout:'68%', maintainAspectRatio:false, animation:false, plugins:{legend:{display:false},
+    tooltip:{callbacks:{label:c => ' ' + c.label + ': $' + c.parsed.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}}}}});
+</script>
+{%- endmacro %}

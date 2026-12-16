@@ -36,6 +36,37 @@
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media (max-width:860px){ .grid2{grid-template-columns:1fr;} }
   .note { color:var(--muted); font-size:12px; margin-top:8px; }
   .scroll { overflow-x:auto; }
+  .status { display:flex; align-items:center; gap:7px; font-size:12px; color:#cbd5e1; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#94a3b8; flex:none; } .dot.open { background:#4ade80; } .dot.closed { background:#f87171; }
+  .grid2 > * { min-width:0; }
+  .scroll { -webkit-overflow-scrolling:touch; border-radius:10px; }
+  .chart { position:relative; height:280px; }
+  .card h2 { margin-top:0; }
+  .checks { list-style:none; margin:0; padding:0; }
+  .checks li { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); } .checks li:last-child { border:none; padding-bottom:0; }
+  .checks .r { margin-left:auto; text-align:right; } .checks small { color:var(--muted); display:block; font-weight:400; }
+  .ck { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:700; color:#fff; background:#64748b; flex:none; }
+  .ck.ok { background:var(--pos); } .ck.bad { background:var(--neg); }
+  .track { height:14px; background:#e8ecf2; border-radius:7px; display:flex; gap:2px; overflow:hidden; margin:10px 0 8px; }
+  .track i { background:var(--accent); } .track i.soon { background:#9fd3cc; }
+  .funnel { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; text-align:center; }
+  .funnel div { background:#f1f4f9; border-radius:8px; padding:9px 4px; font-size:12px; color:var(--muted); } .funnel b { display:block; font-size:19px; color:var(--ink); }
+  .wb { position:relative; width:110px; height:8px; background:#e8ecf2; border-radius:4px; margin:6px 0 2px auto; }
+  .wb i { position:absolute; left:0; top:0; bottom:0; background:var(--accent); border-radius:0 4px 4px 0; } .wb i.over { background:var(--neg); }
+  .wb b { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:var(--ink); }
+  .chip { display:inline-block; white-space:nowrap; padding:2px 9px; border-radius:20px; font-size:12px; background:#e6f2f1; color:var(--accent); } .chip.last { background:#fef3c7; color:#92400e; }
+  details summary { cursor:pointer; } details.more summary { list-style:none; } details.more summary::-webkit-details-marker { display:none; }
+  .lnk { color:var(--accent); text-decoration:underline; white-space:nowrap; } .lnk::after { content:"more"; } details[open] > summary .lnk::after { content:"less"; } details.more[open] .short { display:none; }
+  details.fold { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:10px; } details.fold > summary { font-weight:600; } details.fold > .scroll { margin-top:10px; }
+  .hero { display:grid; grid-template-columns:1.5fr 1fr; gap:24px; align-items:center; margin-bottom:14px; padding:24px; }
+  .hero .big { font-size:46px; font-weight:700; line-height:1.1; margin:4px 0 10px; } .hero p { font-size:16px; line-height:1.5; margin:0; max-width:46ch; }
+  .split { display:flex; align-items:center; gap:18px; } .ring { position:relative; width:130px; height:130px; flex:none; }
+  .split ul { list-style:none; margin:0; padding:0; } .split li { margin:8px 0; color:var(--muted); } .split li i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:7px; } .split b { display:block; color:var(--ink); font-size:16px; margin-left:17px; }
+  @media (max-width:640px) {
+    header { padding:12px 16px; } header nav { width:100%; order:3; display:flex; gap:16px; } header nav a { margin-left:0; }
+    main { padding:16px 14px 40px; } .kpis { grid-template-columns:1fr; } .hero { grid-template-columns:1fr; padding:18px; } .hero .big { font-size:36px; }
+    .scroll table { min-width:640px; } .scroll table.small { min-width:0; } .reason { min-width:220px; } .chart { height:220px; } .funnel { grid-template-columns:repeat(3,1fr); }
+  }
   footer { color:var(--muted); font-size:12px; text-align:center; padding:20px; }
 </style>
 </head>
@@ -47,6 +78,7 @@
     <a href="/family/1" class="{{ 'on' if request.path.startswith('/family') }}">Family view</a>
     <a href="/owner" class="{{ 'on' if request.path=='/owner' }}">Owner summary</a>
   </nav>
+  <div class="status">{% if x.market %}<span class="dot {{ 'open' if x.market.is_open else 'closed' }}"></span>Market {{ 'open' if x.market.is_open else 'closed' }}{% else %}<span class="dot"></span>Market status unknown{% endif %} · updated {{ x.updated|ist_time }}</div>
 </header>
 <main>
 {% if not s.live %}<p class="tag warn">Broker temporarily unreachable: showing the last saved figures.</p>{% endif %}
@@ -54,5 +86,20 @@
 </main>
 <footer>Paper trading at real prices with pretend money (Alpaca paper account). Not investment advice. Pilot window {{ cfg.PILOT_START.strftime('%d %b') }} – {{ cfg.PILOT_END.strftime('%d %b %Y') }}.</footer>
 {% block scripts %}{% endblock %}
+<script>
+// Refresh every 60s, keeping the scroll position and any opened sections.
+(function(){
+  const key = 'view:' + location.pathname, all = () => [...document.querySelectorAll('details[data-k]')];
+  try {
+    const v = JSON.parse(sessionStorage.getItem(key)); sessionStorage.removeItem(key);
+    if (v) { all().forEach(d => { if (v.open.includes(d.dataset.k)) d.open = true; }); scrollTo(0, v.y); }
+  } catch (e) {}
+  setInterval(() => {
+    if (document.hidden) return;
+    try { sessionStorage.setItem(key, JSON.stringify({y: scrollY, open: all().filter(d => d.open).map(d => d.dataset.k)})); } catch (e) {}
+    location.reload();
+  }, 60000);
+})();
+</script>
 </body>
 </html>

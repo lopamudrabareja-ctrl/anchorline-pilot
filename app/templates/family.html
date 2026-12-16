@@ -1,13 +1,17 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}{{ fam.name }} · Anchorline Pilot{% endblock %}
 {% block body %}
 <h1>{{ fam.name }}: your share of the pilot</h1>
 <p class="sub">Your family's share is {{ share|pct(False) }} of the $100,000 pilot portfolio (assumed equal split across the 14 families). All figures below are your share. This is practice money at real market prices.</p>
+<div class="card hero">
+  <div><div class="note">Your share is worth</div><div class="big">{{ (s.equity * share)|money }}</div><p>{{ today }}</p></div>
+  {{ ui.split(s.invested, s.cash, share) }}
+</div>
 <div class="kpis">
-  <div class="kpi"><div class="l">Your share started at</div><div class="v">{{ start|money }}</div></div>
-  <div class="kpi"><div class="l">Your share is worth</div><div class="v">{{ (s.equity * share)|money }}</div><div class="n {{ s.pnl|cls }}">{{ (s.pnl * share)|money }}</div></div>
-  <div class="kpi"><div class="l">Return</div><div class="v {{ s.total_return|cls }}">{{ s.total_return|pct }}</div><div class="n">S&P 500: {{ s.spy_return|pct }}</div></div>
-  <div class="kpi"><div class="l">Held in cash</div><div class="v">{{ (s.cash * share)|money }}</div><div class="n">kept safe, never borrowed</div></div>
+  <div class="kpi"><div class="l">Started at</div><div class="v">{{ start|money }}</div></div>
+  <div class="kpi"><div class="l">Gain or loss since start</div><div class="v {{ s.pnl|cls }}">{{ (s.pnl * share)|money }}</div></div>
+  <div class="kpi"><div class="l">Return</div><div class="v {{ s.total_return|cls }}">{{ s.total_return|pct }}</div><div class="n">S&amp;P 500: {{ s.spy_return|pct }}</div></div>
 </div>
 <h2>Value of your share</h2>
 {% set chart_mode = 'value' %}{% set chart_note = "Value of your family's share over the pilot, in US$." %}
@@ -18,7 +22,7 @@
 {% for t in s.open %}
 <tr><td><b>{{ t.ticker }}</b></td><td class="num">{{ ((t.market_value or (t.qty * t.entry_price)) * share)|money }}</td>
 <td class="num {{ t.unrealized_pl|cls }}">{{ ((t.unrealized_pl or 0) * share)|money }}</td>
-<td class="reason">{{ t.event_type }}. <a href="{{ t.news_url }}" target="_blank">Read the news</a></td></tr>
+<td class="reason">{{ t.event_type }}. <a href="{{ t.news_url }}" target="_blank" rel="noopener">Read the news</a></td></tr>
 {% else %}<tr><td colspan="4" class="note">No open positions right now: your share is all in cash.</td></tr>{% endfor %}
 </table></div>
 <h2>Recent completed trades</h2>
@@ -26,7 +30,7 @@
 <tr><th>Company</th><th>Closed</th><th class="num">Result</th><th class="num">Your share</th><th>Reason for buying</th></tr>
 {% for t in s.closed[:15] %}
 <tr><td><b>{{ t.ticker }}</b></td><td>{{ t.exit_time|ist }}</td><td class="num {{ t.return_pct|cls }}">{{ t.return_pct|pct }}</td>
-<td class="num {{ t.pnl|cls }}">{{ (t.pnl * share)|money }}</td><td class="reason">{{ t.event_type }} · <a href="{{ t.news_url }}" target="_blank">news</a></td></tr>
+<td class="num {{ t.pnl|cls }}">{{ (t.pnl * share)|money }}</td><td class="reason">{{ t.event_type }} · <a href="{{ t.news_url }}" target="_blank" rel="noopener">news</a></td></tr>
 {% else %}<tr><td colspan="5" class="note">No completed trades yet.</td></tr>{% endfor %}
 </table></div>
 <p class="note">Other families: {% for f in families %}<a href="/family/{{ f.id }}">{{ f.id }}</a>{{ " · " if not loop.last }}{% endfor %}</p>

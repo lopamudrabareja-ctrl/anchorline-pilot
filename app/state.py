@@ -1,8 +1,9 @@
 """Everything the dashboard and reports show, gathered in one place (cached for 60 seconds)."""
 import time
+from datetime import datetime, timezone
 
 from . import broker, config, db
-from .timeutil import ET, market_day, parse
+from .timeutil import ET, market_day, now_et, parse
 
 _cache = {"at": 0, "data": None}
 
@@ -84,3 +85,93 @@ def get(force=False):
         s["weight"] = round(2 * s["wins"] / (s["wins"] + s["losses"]), 2)
     _cache.update(at=time.time(), data=data)
     return data
+
+
+# ---------- extra read-only figures for the dashboard pages ----------
+_slow = {}
+
+SKIP_LABELS = (  # start of the stored reason -> short label, so reasons that differ only in numbers group together
+    ("score ", "score below the bar"), ("a stronger signal", "stronger idea for the same stock"),
+    ("stock excluded", "stock excluded by instruction"), ("source blocked", "source blocked by instruction"),
+    ("already holding", "already holding the stock"), ("daily limit", "daily trade limit reached"),
+    ("maximum number", "maximum positions open"), ("no live price", "no live price"),
+    ("price $", "share price too low"), ("already up", "price had already jumped"),
+    ("not enough spare cash", "keeping the cash buffer"), ("not suitable", "stock not suitable to trade"),
+    ("asset lookup", "stock not found at the broker"), ("broker rejected", "broker rejected the order"),
+)
+ERROR_LABELS = {"signals": "AI service busy", "news": "news feed unreachable", "email": "email problem",
+                "inbox": "inbox check failed", "exits": "sale could not be placed", "risk": "position trim failed"}
+
+
+def _remember(key, seconds, fn):
+    """Cache a broker lookup; None means 'could not check'."""
+    at, val = _slow.get(key, (0, None))
+    if time.time() - at > seconds:
+        try:
+            val = fn()
+        except Exception:
+            val = None
+        _slow[key] = (time.time(), val)
+    return val
+
+
+def _margin_off():
+    c = broker.trading().get_account_configurations()
+    return bool(c.no_shorting) and float(c.max_margin_multiplier) <= 1
+
+
+def _checks(s):
+    """The committee's rules against live figures. ok: True / False / None (could not check)."""
+    r, equity, live = s["rules"], s["equity"], s["live"]
+    held = [t for t in s["open"] if t["status"] == "open"]
+    big = max(held, key=lambda t: t["weight"], default=None)
+    cash = s["cash"] / equity if equity else 0
+    days = [t["day_n"] for t in held]
+    day = max(days, default=0) if None not in days else None
+    linked = sum(1 for t in s["trades"] if t["news_url"])
+    margin = _remember("margin", 300, _margin_off)
+    return [
+        {"label": "Largest position", "value": f"{big['ticker']} {big['weight']:.1%}" if big else "none open",
+         "limit": f"limit {r['max_position_pct']:.0%}",
+         "ok": (not big or big["weight"] <= r["max_position_pct"]) if live else None},
+        {"label": "Cash kept back", "value": f"{cash:.1%}", "limit": f"minimum {r['min_cash_buffer_pct']:.0%}",
+         "ok": cash >= r["min_cash_buffer_pct"] if live else None},
+        {"label": "Oldest open position", "value": "none open" if not held else f"day {day}" if day else "unknown",
+         "limit": f"sell by day {r['max_hold_days']}", "ok": None if day is None else day <= r["max_hold_days"]},
+        {"label": "Trades linked to a news story", "value": f"{linked} of {len(s['trades'])}", "limit": "every trade",
+         "ok": linked == len(s["trades"])},
+        {"label": "No borrowing, no short selling",
+         "value": {True: "both off", False: "check the account", None: "could not check"}[margin],
+         "limit": "margin 1x", "ok": margin},
+    ]
+
+
+def _funnel(since):
+    def n(sql):
+        return db.q1(sql, (since,))["n"]
+
+    reasons = {}
+    for d in db.q("SELECT decision_note FROM signals WHERE action='buy' AND decision='skipped' AND decided_at>=?", (since,)):
+        note = d["decision_note"] or ""
+        label = next((lab for start, lab in SKIP_LABELS if note.startswith(start)), note[:60] or "other")
+        reasons[label] = reasons.get(label, 0) + 1
+    return {"read": n("SELECT COUNT(*) n FROM news WHERE fetched_at>=?"),
+            "scored": n("SELECT COUNT(*) n FROM news WHERE fetched_at>=? AND scored=1"),
+            "ideas": n("SELECT COUNT(*) n FROM signals WHERE action='buy' AND created_at>=?"),
+            "bought": n("SELECT COUNT(*) n FROM trades WHERE status!='failed' AND created_at>=?"),
+            "skipped": sum(reasons.values()),
+            "reasons": sorted(reasons.items(), key=lambda kv: -kv[1])[:3]}
+
+
+def extras(s):
+    since = db.iso(now_et().replace(hour=0, minute=0, second=0, microsecond=0))
+    errors = {}
+    for e in db.q("SELECT kind, COUNT(*) n FROM events WHERE level='error' AND at>=? GROUP BY kind", (since,)):
+        label = ERROR_LABELS.get(e["kind"], "job problem")
+        errors[label] = errors.get(label, 0) + e["n"]
+    return {"checks": _checks(s), "funnel": _funnel(since), "market": _remember("clock", 60, broker.clock),
+            "updated": datetime.fromtimestamp(_cache["at"], timezone.utc),
+            "errors": errors, "error_count": sum(errors.values()),
+            "emails": db.q("SELECT * FROM emails WHERE trusted=1 ORDER BY received_at DESC LIMIT 50"),
+            "ignored_count": db.q1("SELECT COUNT(*) n FROM emails WHERE trusted=0")["n"],
+            "ignored": db.q("SELECT received_at, sender, subject FROM emails WHERE trusted=0 ORDER BY received_at DESC LIMIT 20")}
