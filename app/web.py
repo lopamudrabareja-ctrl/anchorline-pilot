@@ -69,7 +69,7 @@ def _common(s):
 @app.route("/")
 def index():
     s = state.get()
-    return render_template("index.html", s=s, **_common(s))
+    return render_template("index.html", s=s, chart=_chart(s), today=_today(s, "the portfolio"), **_common(s))
 
 
 @app.route("/karthik")

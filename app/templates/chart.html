@@ -11,6 +11,6 @@
        {label:'S&P 500 %', data:d.spy, borderColor:'#94a3b8', borderDash:[5,4], tension:.25, pointRadius:0}];
   new Chart(document.getElementById('perf'), {type:'line', data:{labels:d.labels, datasets:ds},
     options:{maintainAspectRatio:false, animation:false, interaction:{mode:'index', intersect:false}, plugins:{legend:{display:ds.length > 1, position:'bottom'}},
-             scales:{x:{ticks:{maxTicksLimit:8}}}}});
+             scales:{x:{grid:{display:false}, ticks:{maxTicksLimit:6, maxRotation:0, autoSkipPadding:24, color:'#64748b'}}, y:{grid:{color:'#eef1f5'}, ticks:{color:'#64748b', callback:v => mode === 'value' ? '$' + Number(v).toLocaleString('en-US') : v + '%'}}}}});
 })();
 </script>

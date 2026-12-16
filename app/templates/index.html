@@ -1,16 +1,88 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Overview · Anchorline Pilot{% endblock %}
 {% block body %}
-<h1>News-driven trading pilot</h1>
-<p class="sub">An AI system that reads company news and filings before and during the US session, trades a $100,000 paper portfolio within the committee's rules, explains every trade, and learns which news sources to trust.</p>
-<div class="kpis">
-  <div class="kpi"><div class="l">Portfolio value</div><div class="v">{{ s.equity|money }}</div><div class="n {{ s.total_return|cls }}">{{ s.total_return|pct }} since start</div></div>
-  <div class="kpi"><div class="l">Completed trades</div><div class="v">{{ s.completed }}</div><div class="n">committee needs 20</div></div>
-  <div class="kpi"><div class="l">Open positions</div><div class="v">{{ s.open|length }}</div><div class="n">cash {{ s.cash|money }}</div></div>
+<div class="eyebrow">Paper portfolio · started with $100,000 · pilot {{ cfg.PILOT_START.strftime('%d') }}–{{ cfg.PILOT_END.strftime('%d %b %Y') }}</div>
+<h1>Portfolio overview</h1>
+<p class="sub">An AI system that reads company news and regulatory filings, trades only on specific news events within the committee's rules, explains every decision, and learns which news sources to trust.</p>
+
+<div class="ov">
+  <div class="card value">
+    <div class="lbl">Portfolio value</div>
+    <div class="big">{{ s.equity|money }}</div>
+    <div class="deltas">
+      <span class="delta {{ s.total_return|cls }}">{{ s.total_return|pct }} since start</span>
+      <span class="delta {{ s.day_change|cls }}">{{ s.day_change|money }} today</span>
+      <span class="delta">S&amp;P 500 {{ s.spy_return|pct }}</span>
+    </div>
+    <p class="note" style="font-size:13.5px;color:var(--ink2);margin-top:14px">{{ today }}</p>
+  </div>
+  <div class="card">
+    <div class="lbl">Progress to {{ s.pilot.target_trades }} completed trades</div>
+    {% set goal = s.pilot.target_trades %}{% set done = [s.completed, goal]|min %}{% set soon = [s.open|length, goal - done]|min %}
+    <div class="bigline">{{ s.completed }} <small>of {{ goal }} completed</small></div>
+    <div class="track" role="img" aria-label="{{ s.completed }} of {{ goal }} completed, {{ s.open|length }} open">{% if done %}<i style="width:{{ 100 * done / goal }}%"></i>{% endif %}{% if soon %}<i class="soon" style="width:{{ 100 * soon / goal }}%"></i>{% endif %}</div>
+    <p class="note">{{ s.open|length }} open position{{ '' if s.open|length == 1 else 's' }} count once sold (each is sold by trading day {{ s.rules.max_hold_days }}).{% if s.win_rate is not none %} Win rate {{ s.win_rate|pct(False) }}.{% endif %}</p>
+  </div>
+  <div class="card">
+    <div class="lbl" style="margin-bottom:12px">Where the money is</div>
+    {{ ui.split(s.invested, s.cash) }}
+  </div>
 </div>
+
+<div class="row21">
+  <div><h2 style="margin-top:8px">Performance vs the S&amp;P 500</h2>{% include "chart.html" %}</div>
+  <div><h2 style="margin-top:8px">Committee rules, checked live</h2>
+    <div class="card"><ul class="checks">
+    {% for c in x.checks %}<li><span class="ck {{ 'ok' if c.ok else 'bad' if c.ok is false }}" aria-hidden="true">{{ '✓' if c.ok else '✕' if c.ok is false else '?' }}</span>
+    <span>{{ c.label }}<small>{{ c.limit }}</small></span><span class="r"><b>{{ c.value }}</b></span></li>{% endfor %}
+    </ul></div>
+  </div>
+</div>
+
+<h2>What the portfolio holds, and why</h2>
+{% if s.open %}
+<div class="holds">
+{% for t in s.open|sort(attribute='weight', reverse=True) %}
+  {% set why = (t.reason or '').split(' | ')[0] %}{% set prefix = (t.event_type or '') ~ ': ' %}
+  {% if t.event_type and why.startswith(prefix) %}{% set why = why[prefix|length:] %}{% endif %}
+  <div class="hold">
+    <div class="top">
+      <div><div class="tk">{{ t.ticker }}{% if t.status == 'pending' %} <span class="tag grey">order pending</span>{% endif %}</div><div class="ev">{{ t.event_type or 'news event' }}</div></div>
+      <div class="pl {{ t.unrealized_plpc|cls }}">{{ t.unrealized_plpc|pct }}<small>{{ t.unrealized_pl|money }}</small></div>
+    </div>
+    <p class="why">{{ ui.more(why, 'h-' ~ t.id, 150) }}</p>
+    <div class="meta">
+      <span><span class="chip {{ 'last' if t.day_n and t.day_n >= s.rules.max_hold_days }}">Day {{ t.day_n or '?' }}/{{ s.rules.max_hold_days }}</span></span>
+      <span style="text-align:right">{{ t.weight|pct(False) }} of portfolio{{ ui.weightbar(t.weight, s.rules.max_position_pct) }}</span>
+    </div>
+    <div style="font-size:12.5px">{% if t.news_url %}<a href="{{ t.news_url }}" target="_blank" rel="noopener">Read the news ↗</a>{% endif %} <span class="tag">{{ t.source }}</span></div>
+  </div>
+{% endfor %}
+</div>
+{% else %}
+<div class="card note">No open positions right now: the whole portfolio is in cash until a news event clears the bar.</div>
+{% endif %}
+
+<h2>Today, from news to trades</h2>
+<div class="card">
+  <div class="funnel"><div><b>{{ x.funnel.read }}</b>news read</div><div><b>{{ x.funnel.scored }}</b>scored by AI</div><div><b>{{ x.funnel.ideas }}</b>buy ideas</div><div><b>{{ x.funnel.bought }}</b>bought</div><div><b>{{ x.funnel.skipped }}</b>skipped</div></div>
+  <p class="note">{% if x.funnel.reasons %}Main reasons for skipping: {% for why, n in x.funnel.reasons %}{{ why }} ({{ n }}){{ ', ' if not loop.last }}{% endfor %}.{% else %}No buy ideas were skipped today.{% endif %} A trade without a good reason is worse than no trade.</p>
+</div>
+
+<h2>How the system works</h2>
+<div class="steps">
+  <div class="step"><b>Reads the news</b><span>Benzinga newswire, SEC 8-K filings and company press releases, every 30 minutes in the US session.</span></div>
+  <div class="step"><b>Scores each story</b><span>AI judges if the news is likely to lift the stock over 1–3 days, multiplied by how much that source is trusted.</span></div>
+  <div class="step"><b>Buys within the rules</b><span>About {{ s.rules.target_position_pct|pct(False) }} per stock, never above {{ s.rules.max_position_pct|pct(False) }}; at least {{ s.rules.min_cash_buffer_pct|pct(False) }} kept in cash; no borrowing.</span></div>
+  <div class="step"><b>Sells on a plan</b><span>At +{{ s.rules.take_profit_pct|pct(False) }}, at −{{ s.rules.stop_loss_pct|pct(False) }}, on bad news, or by trading day {{ s.rules.max_hold_days }} at the latest.</span></div>
+  <div class="step"><b>Learns and reports</b><span>Sources behind losing trades lose trust. A report goes to the investment head every evening at 7:30 pm IST.</span></div>
+</div>
+
 <h2>Dashboards</h2>
-<div class="kpis">
-  <a class="kpi" href="/karthik" style="text-decoration:none;color:inherit"><div class="v" style="font-size:16px">Investment head</div><div class="n">Every trade, its reason and news link, source trust, rules, emails, daily running cost.</div></a>
-  <a class="kpi" href="/family/1" style="text-decoration:none;color:inherit"><div class="v" style="font-size:16px">Client family</div><div class="n">One family's share of the portfolio (Family 01 shown; /family/1 to /family/14).</div></a>
-  <a class="kpi" href="/owner" style="text-decoration:none;color:inherit"><div class="v" style="font-size:16px">Owner summary</div><div class="n">How the portfolio is doing overall, at a glance.</div></a>
+<div class="ctas">
+  <a class="cta" href="/karthik"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><b>Investment head</b><span>Every trade with its reason and news link, rule checks, source trust, emails and the daily running cost.</span><em>Open full picture →</em></a>
+  <a class="cta" href="/family/1"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><b>Client family</b><span>A family's own share of the portfolio in plain language. Family 01 shown; each of the 14 families has a page.</span><em>Open family view →</em></a>
+  <a class="cta" href="/owner"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><b>Owner summary</b><span>How the portfolio is doing overall, at a glance, and why it never goes all-in on one stock.</span><em>Open summary →</em></a>
 </div>
 {% endblock %}
