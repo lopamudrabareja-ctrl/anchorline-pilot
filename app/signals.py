@@ -28,7 +28,7 @@ Return JSON only: {"items": [{"id": "...", "ticker": "...", "action": "buy|avoid
 "event_type": "short label", "confidence": 0.0, "reason": "..."}]} with one entry per input item."""
 
 
-def score_unscored(rules, max_items=120, batch=25):
+def score_unscored(rules, max_items=120, batch=10):
     rows = db.q("SELECT * FROM news WHERE scored=0 ORDER BY published_at DESC LIMIT ?", (max_items,))
     cutoff = db.now_utc() - timedelta(hours=float(rules["news_max_age_hours"]))
     fresh = []
