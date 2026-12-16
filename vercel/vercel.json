@@ -1,0 +1,1 @@
+{"rewrites":[{"source":"/(.*)","destination":"https://anchorline-pilot-production.up.railway.app/$1"}]}
