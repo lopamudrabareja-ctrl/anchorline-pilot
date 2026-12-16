@@ -1,0 +1,16 @@
+<div class="card"><canvas id="perf" height="90"></canvas>
+<p class="note">{{ chart_note|default("Portfolio return vs the S&P 500 (SPY) since the pilot started, in %.") }}</p></div>
+<script>
+(function(){
+  const d = {{ chart|safe }};
+  if (!d.labels.length) { document.getElementById('perf').outerHTML = '<p class="note">The chart fills in once the system has taken its first snapshots.</p>'; return; }
+  const mode = "{{ chart_mode|default('pct') }}";
+  const ds = mode === 'value'
+    ? [{label:'Value of this share ($)', data:d.value, borderColor:'#0f766e', backgroundColor:'rgba(15,118,110,.08)', fill:true, tension:.25, pointRadius:0}]
+    : [{label:'Portfolio %', data:d.port, borderColor:'#0f766e', tension:.25, pointRadius:0},
+       {label:'S&P 500 %', data:d.spy, borderColor:'#94a3b8', borderDash:[5,4], tension:.25, pointRadius:0}];
+  new Chart(document.getElementById('perf'), {type:'line', data:{labels:d.labels, datasets:ds},
+    options:{interaction:{mode:'index', intersect:false}, plugins:{legend:{position:'bottom'}},
+             scales:{x:{ticks:{maxTicksLimit:8}}}}});
+})();
+</script>

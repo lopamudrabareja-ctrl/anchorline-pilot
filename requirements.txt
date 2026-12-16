@@ -1,0 +1,7 @@
+alpaca-py>=0.40
+flask>=3.0
+waitress>=3.0
+apscheduler>=3.10,<4
+feedparser>=6.0
+requests>=2.31
+tzdata

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Owner summary · Anchorline Pilot{% endblock %}
+{% block body %}
+<h1>Portfolio summary</h1>
+<p class="sub">For Mr Anand. Started with $100,000 of practice money; every position comes from a specific news event and is sold within three trading days.</p>
+<div class="kpis">
+  <div class="kpi"><div class="l">Value now</div><div class="v">{{ s.equity|money }}</div><div class="n {{ s.pnl|cls }}">{{ s.pnl|money }} profit / loss</div></div>
+  <div class="kpi"><div class="l">Return since start</div><div class="v {{ s.total_return|cls }}">{{ s.total_return|pct }}</div><div class="n">S&P 500: {{ s.spy_return|pct }}</div></div>
+  <div class="kpi"><div class="l">Today</div><div class="v {{ s.day_change|cls }}">{{ s.day_change|money }}</div><div class="n">change since yesterday's close</div></div>
+  <div class="kpi"><div class="l">Trades completed</div><div class="v">{{ s.completed }}</div><div class="n">win rate {{ s.win_rate|pct(False) if s.win_rate is not none else '-' }}</div></div>
+  <div class="kpi"><div class="l">Money at work</div><div class="v">{{ (s.invested / s.equity if s.equity else 0)|pct(False) }}</div><div class="n">{{ s.open|length }} stocks · rest held as cash</div></div>
+</div>
+<h2>Performance</h2>
+{% include "chart.html" %}
+<div class="grid2">
+  <div><h2>Best trade</h2>
+    {% if s.best %}<div class="card"><b>{{ s.best.ticker }}</b> <span class="{{ s.best.return_pct|cls }}">{{ s.best.return_pct|pct }}</span> ({{ s.best.pnl|money }})<div class="reason" style="margin-top:6px">{{ s.best.event_type }} · <a href="{{ s.best.news_url }}" target="_blank">news</a></div></div>{% else %}<p class="note">No completed trades yet.</p>{% endif %}
+  </div>
+  <div><h2>Worst trade</h2>
+    {% if s.worst %}<div class="card"><b>{{ s.worst.ticker }}</b> <span class="{{ s.worst.return_pct|cls }}">{{ s.worst.return_pct|pct }}</span> ({{ s.worst.pnl|money }})<div class="reason" style="margin-top:6px">{{ s.worst.event_type }} · {{ s.worst.exit_reason }}</div></div>{% else %}<p class="note">No completed trades yet.</p>{% endif %}
+  </div>
+</div>
+<h2>Why not "everything into the hottest stock"?</h2>
+<div class="card reason">The committee's rules cap any one stock at {{ (s.rules.max_position_pct)|pct(False) }} of the portfolio and require {{ s.rules.min_cash_buffer_pct|pct(False) }} to stay in cash, so a single bad call cannot wipe out the portfolio. Every position also has an automatic stop-loss at {{ s.rules.stop_loss_pct|pct(False) }}.</div>
+{% endblock %}

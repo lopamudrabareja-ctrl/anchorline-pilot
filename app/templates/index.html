@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>News-driven trading pilot</h1>
+<p class="sub">An AI system that reads company news and filings before and during the US session, trades a $100,000 paper portfolio within the committee's rules, explains every trade, and learns which news sources to trust.</p>
+<div class="kpis">
+  <div class="kpi"><div class="l">Portfolio value</div><div class="v">{{ s.equity|money }}</div><div class="n {{ s.total_return|cls }}">{{ s.total_return|pct }} since start</div></div>
+  <div class="kpi"><div class="l">Completed trades</div><div class="v">{{ s.completed }}</div><div class="n">committee needs 20</div></div>
+  <div class="kpi"><div class="l">Open positions</div><div class="v">{{ s.open|length }}</div><div class="n">cash {{ s.cash|money }}</div></div>
+</div>
+<h2>Dashboards</h2>
+<div class="kpis">
+  <a class="kpi" href="/karthik" style="text-decoration:none;color:inherit"><div class="v" style="font-size:16px">Investment head</div><div class="n">Every trade, its reason and news link, source trust, rules, emails, daily running cost.</div></a>
+  <a class="kpi" href="/family/1" style="text-decoration:none;color:inherit"><div class="v" style="font-size:16px">Client family</div><div class="n">One family's share of the portfolio (Family 01 shown; /family/1 to /family/14).</div></a>
+  <a class="kpi" href="/owner" style="text-decoration:none;color:inherit"><div class="v" style="font-size:16px">Owner summary</div><div class="n">How the portfolio is doing overall, at a glance.</div></a>
+</div>
+{% endblock %}

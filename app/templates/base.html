@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Anchorline Pilot{% endblock %}</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --ink:#14213d; --muted:#5c677d; --line:#e3e7ee; --bg:#f6f7fb; --card:#fff; --accent:#0f766e; --pos:#15803d; --neg:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
+  header { background:var(--ink); color:#fff; padding:14px 28px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  header .brand { font-weight:700; letter-spacing:.3px; font-size:16px; }
+  header .brand span { color:#7dd3c8; font-weight:500; }
+  header nav a { color:#cbd5e1; text-decoration:none; margin-left:18px; font-size:13px; }
+  header nav a:hover, header nav a.on { color:#fff; }
+  main { max-width:1240px; margin:0 auto; padding:24px 28px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:28px 0 10px; }
+  .sub { color:var(--muted); margin:0 0 18px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .kpi .l { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.4px; }
+  .kpi .v { font-size:22px; font-weight:700; margin-top:4px; }
+  .kpi .n { color:var(--muted); font-size:12px; margin-top:2px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#f1f4f9; font-size:12px; color:var(--muted); font-weight:600; white-space:nowrap; }
+  td.num, th.num { text-align:right; white-space:nowrap; }
+  tr:last-child td { border-bottom:none; }
+  .pos { color:var(--pos); } .neg { color:var(--neg); }
+  .reason { max-width:520px; color:#334155; font-size:13px; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:20px; font-size:11px; background:#e6f2f1; color:var(--accent); }
+  .tag.warn { background:#fdecec; color:var(--neg); } .tag.grey { background:#eef0f4; color:var(--muted); }
+  a { color:var(--accent); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media (max-width:860px){ .grid2{grid-template-columns:1fr;} }
+  .note { color:var(--muted); font-size:12px; margin-top:8px; }
+  .scroll { overflow-x:auto; }
+  footer { color:var(--muted); font-size:12px; text-align:center; padding:20px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Anchorline Capital <span>· News-Driven Pilot</span></div>
+  <nav>
+    <a href="/karthik" class="{{ 'on' if request.path=='/karthik' }}">Investment head</a>
+    <a href="/family/1" class="{{ 'on' if request.path.startswith('/family') }}">Family view</a>
+    <a href="/owner" class="{{ 'on' if request.path=='/owner' }}">Owner summary</a>
+  </nav>
+</header>
+<main>
+{% if not s.live %}<p class="tag warn">Broker temporarily unreachable: showing the last saved figures.</p>{% endif %}
+{% block body %}{% endblock %}
+</main>
+<footer>Paper trading at real prices with pretend money (Alpaca paper account). Not investment advice. Pilot window {{ cfg.PILOT_START.strftime('%d %b') }} – {{ cfg.PILOT_END.strftime('%d %b %Y') }}.</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>
