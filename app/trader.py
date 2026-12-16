@@ -244,7 +244,8 @@ def _learn(trade, excess):
 def reconcile():
     if config.DRY_RUN:
         return
-    for t in db.q("SELECT * FROM trades WHERE status='pending'"):
+    # 'open' is included so that an order first seen partly filled gets its final share count and price.
+    for t in db.q("SELECT * FROM trades WHERE status IN ('pending','open')"):
         o = broker.order_by_client_id(t["id"])
         if not o:
             continue
@@ -252,7 +253,7 @@ def reconcile():
         if o.filled_qty and float(o.filled_qty) > 0 and st in ("filled", "partially_filled"):
             db.ex("UPDATE trades SET status='open', qty=?, entry_price=?, entry_time=? WHERE id=?",
                   (float(o.filled_qty), float(o.filled_avg_price), db.iso(o.filled_at), t["id"]))
-        elif st in ("canceled", "expired", "rejected"):
+        elif t["status"] == "pending" and st in ("canceled", "expired", "rejected"):
             db.ex("UPDATE trades SET status='failed', exit_reason=? WHERE id=?", (f"entry order {st}", t["id"]))
     pos = broker.positions()
     spy = None
